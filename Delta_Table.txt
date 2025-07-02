@@ -1,0 +1,81 @@
+
+Schema Evolution:
+----------------
+1. Incompatible data types then it will raise error, then manually handle such before wriring data 
+like id changed from int to string
+df1=df.withColumn("id", col("id").cast("str"))
+df1.write.option("mergeSchema", "true").mode("append").save("path")
+
+2. If col removed that col won't get deleted, data will be written without that column 
+3. If col inserted then schema will be evolved normally
+
+
+Schema Evolution with Delta Merge:
+---------------------------------
+deltaTable.alias("old_data").merge(
+df.alias("new_data"),
+on "old_data".id="new_data".id 
+).whenMatchedUpdate(
+cond="old_data".id="new_data".id
+set={"name":"new_data.name", "age":"new_data.age"}
+).WhenNotMatchedInsert(
+values={"id":"new_data.id", "name":"new_data.name", "age":"new_data.age"}
+)
+
+
+Commands:
+--------
+create table deltaTable using DELTA Location 'path'
+(or)
+val deltaTable = DeltaTable.forPath(spark, "path")
+(or)
+df.write.format("delta").save("path")
+
+select * from delta.`path` / deltaTable
+(or)
+df=spark.read.format("delta").load("path")
+
+Insert into deltaTable values ........
+(or)
+df.write.format("delta").mode("append").save("path")
+
+delete from deltaTable where condition
+(or)
+deltaTable.delete(condition)
+
+Sql Merge query
+(or)
+update deltaTable set .. where condition
+(or)
+deltaTable.update(
+condition...
+set...
+)
+
+Describe History delta.`path` / deltaTable
+(or)
+deltaTable.history().show(false)
+
+optimize delta.`path` 
+
+vaccum delta.`path` retain 168 hours
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
