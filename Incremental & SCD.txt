@@ -1,0 +1,124 @@
+Incremental Load:
+----------------
+a) Approach 1
+   ----------
+ Inserting new reocrds
+ Updating Modified records
+ 
+ Insert into tgt_tb
+ select * from src_tb s 
+ left join tgt_tb t 
+ on s.id=t.id 
+ where t.id is null;
+ 
+ (or)
+ 
+ Insert into tgt_tb t 
+ select * from src_tb where id not in ( select id from tgt_tb );
+ 
+ (or)
+ 
+  insert into tgt_tb t
+  select * from src_tb s
+  where not exists (
+  select 1 from tgt_tb t where t.id = s.id
+  );
+
+ 
+ Update tgt_tb t 
+ set t.cols=s.cols 
+ from src_tb s 
+ where s.id=t.id
+ and s.lst_updt>t.lst_updt;
+ 
+ delete from tgt_tb where id not in ( select id from src_tb );
+ 
+ 
+ (or)
+ 
+ merge into tgt_tb t 
+ usig src_tb s 
+ on s.id=t.id
+ when matched and s.lst_updt>t.lst_updt then 
+  update set t.cols=s.cols 
+ when not matched then 
+  insert cols values (cols)
+ when matched and s.id is null then 
+ delete;
+
+ (or) 
+ -- if no lst_updt
+ merge into tgt_tb t 
+ usig src_tb s 
+ on s.id=t.id
+ when matched and (s.cols != t.cols) then 
+  update set t.cols=s.cols 
+ when not matched by target then 
+  insert cols values (cols)
+ when not matched by source then 
+ delete;
+ 
+ 
+ 
+ 
+b) Approach 2
+  -----------
+ Insert new records
+ Insert Updated records as seperate records 
+ Handling soft deletes 
+ 
+ Insert into tgt_tb (cols)
+ select cols from src_tb where lst_updt > ( select max(lst_updt) from tgt_tb );
+ 
+ update tgt_tb t 
+ set is_active=0
+ from src_tb s 
+ where s.id=t.id and s.is_deleted=1;
+ 
+ 
+SCD:
+---
+
+SCD 1:
+-----
+No History
+
+ update tgt_tb
+ set address = 'new_address'
+ where id=1
+ 
+SCD 2:
+-----
+Full History 
+
+ update tgt_tb 
+ set end_date=current_date, current_flag=0
+ where id=1 and current_flag=1;
+ 
+ Insert into tgt_tb (id, end_date, address, current_flag) values(1, NULL, new_address, 1);
+ 
+SCD 3:
+-----
+Limited History 
+
+ update tgt_tb
+ set prev_address = address,
+ address=new_address
+ where id=1;
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
