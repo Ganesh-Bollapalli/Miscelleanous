@@ -1,0 +1,122 @@
+SnapShot:
+--------
+Holds only the latest version of the data
+eg: Tdy 100 records in Hive -> SPark job processes that and overwrites the delta target
+    Tmrrw 120 rows -> You process & Overwrite again
+Delta table always shows the latest day's data - no older version inside the table
+-> You don't keep yesterday's rows
+
+df.write.format("delta").mode("overwrite").option("overwriteSchema", "true").save("path")
+
+Good for daily dimension where you only care about the current state(e.g., product price list)
+
+Historical:
+----------
+Keeps ALL Changes over time -> every day's data gets added Usually SCD2 style
+
+val deltaTable = DeltaTable.forPath(spark, "path")
+deltaTable.update(
+)
+
+df.write.format("delta").mode("append").save("path")
+
+Needed for auditing, time-trend analysis, or scd2 where you must show what change when
+
+(or)
+
+Each day has it's own partition based on run_date
+
+Hive gets daily data - daily it processs and write to its own run_date partition
+(So keeping full history)
+
+
+
+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+Testing:
+-------
+Unit Testing (Test smaller units of your code)
+eg: Check if a spark function removes nulls correctly
+
+Integration Testing (Test how multiple units work together)
+eg: Check if your spak job reads from Hive, Transforms, writes to Delta in one flow
+
+System Testing (Test entire system as a whole )
+eg: Your full daily ETL -> Hive -> Spark -> Delta -> downstream read -> verify output tables
+
+Acceptance Testing (Final testing from end-user's perspective)
+eg: Business check a report (or) compares record counts to expected numbers
+
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+
+Data Lake ( Cheap + Scalable + Flexible ) ( No ACID, Not Optimized )
+Data Warehouse ( Optimized + Performance )
+Data Lakehouse
+Delta Lake
+
+-------------------------------------------------
+
+SCD2 in pySpark:
+---------------
+dimension_df
+1, "Alice", "HR", ...
+2, "Bob", "IT", ...
+
+incoming_df
+1, "Alice", "Mkt", ...
+3, "Charlie", "HR", ...
+
+
+1. changed_df = dimension_df.join(incoming_df, "id", "left").filter(col("age")!=col("age_new") | col("name")!=col("name_new"))
+
+2. expired_df = dimension_df.join(changed_df, "id", "inner").withColumn("end_date", tdy).withColumn("current", lit(0))
+
+3. new_date = incoming_df.join(dimension_df, "id", "left_anti).withColumn("start_date", tdy).withColumn("end_date", list(null)).withColumn("current", lit(0))
+
+res = dimesnion_df.unionByname(expired_df).unionByName(new_records)
+
+---------------------------------------------------
+
+Validations:
+-----------
+Data validation:
+Record Count Match
+Duplicate Check
+Null Value Check
+Value Range Check
+Referential Integrity Check
+
+Schema Validation:
+Mandatory Field Validation
+Data Type Consistency
+
+Transformation Accuracy
+Bsuiness Rule Compliance
+
+------------------------------------------------------
+
+Unity Catalog :
+-------------
+Centralized Metadata layer
+Unified governance solution for all the data assets in your lakehouse (means setting data policies)
+Security & Compliance
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
