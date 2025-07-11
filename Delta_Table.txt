@@ -1,17 +1,63 @@
 
-Schema Evolution:
+delta vs parquet:
 ----------------
-1. Incompatible data types then it will raise error, then manually handle such before wriring data 
-like id changed from int to string
-df1=df.withColumn("id", col("id").cast("str"))
-df1.write.option("mergeSchema", "true").mode("append").save("path")
+Acid
+Time travel
+Schema enforcement
+Schema evolution
+Data versioning
+Zorder
+Vaccum
+Optimize
+Upsert
 
-2. If col removed that col won't get deleted, data will be written without that column 
-3. If col inserted then schema will be evolved normally
+
+-> Parquet is only a columnar file format. It stores static data in files - there's no built-in way to update or delete rows inside a parquet file
+Then for changes ?
+Read old file
+Do changes in spark
+Replace/overwrite old files
+-> No Acid, so may get partial data is job fails in middle
+-> No transactional log, so no file level indexing for updates
+-> Very basic schema evolution
+   (Store their own schema in each file's footer metadata, no central schema like _delta_log)
+   (If u write new parquet file with extra cols, the new file has it's new schema)
+   (When u read folder, multiple parquet files, if schema are compatible, spark will return a unified schema-missing fields become null)
+-> No schema enforcement
+
+Delta:
+-----
+Schema Evolution
+Add Column: mergeSchema=true
+Drop Column: select cols + overwriteSchema
+Change type: cast + overwriteSchema
+
+Add col:
+mergseSchema=true (or else fails bcz of schema enforcement)
+old data gets null for newly added column
+
+Drop col:
+till june - id, name, age
+from july - id, name 
+1 way: add new col age with lit(None) for the new arrival data from july.
+2 way: rewrite all data with overwriteSchmea, but downstream which expects id, name, age old schema will fail
+
+Change datatype  col:
+till june - id, name, age - int
+from july - id, name, age - string
+should be in only 1 datatype
+1 way: cast in spark then, rewrite all data with overwriteSchema,
 
 
-Schema Evolution with Delta Merge:
----------------------------------
+Zorder:
+------
+rearranges the data files by sorting them on one (or) more columns
+clusters related rows together -> so when u filter on those columns, only relevenat files gets scanned
+
+
+
+UPsert :
+--------
 deltaTable.alias("old_data").merge(
 df.alias("new_data"),
 on "old_data".id="new_data".id 
